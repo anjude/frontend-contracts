@@ -14,10 +14,13 @@ paths:
       summary: 新增公众号草稿（草稿箱）
       description: |
         调用微信 cgi-bin/draft/add，将文章推入公众号草稿箱（非群发）。
-        正文 content 为微信可识别的 HTML；也可传 content_markdown 由后端 goldmark 转 HTML。
-        封面传 thumb_media_id 直接复用，或传 cover_url 由后端下载后上传为永久素材拿 media_id。
+        title 必填；content 与 content_markdown 至少传一个，两者都传时优先使用 content。
+        正文 content 为微信可识别的 HTML；content_markdown 由后端 goldmark 转 HTML。
+        thumb_media_id 与 cover_url 至少传一个，两者都传时优先使用 thumb_media_id。
+        cover_url 会由后端下载并上传为永久素材。author、digest、content_source_url 均可选。
         auto_upload_images=true 时，正文外链图片自动下载并上传微信图床后改写 src。
         目标公众号凭证来自后端配置 wechat_mp_config，请求无需传 app_id。
+        后端统一返回 HTTP 200 响应信封；业务成功与否看 err_code，草稿 ID 位于 data.media_id。
       security:
         - BearerAuth: []
       requestBody:
@@ -28,11 +31,22 @@ paths:
               $ref: '#/components/schemas/CreateWechatDraftReq'
       responses:
         '200':
-          description: success
+          description: 统一响应信封；业务错误也通过 err_code 返回
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateWechatDraftResp'
+                allOf:
+                  - $ref: '#/components/schemas/WechatStandardResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        nullable: true
+                        description: 业务成功时包含草稿 media_id；业务错误时为 null
+                        required: [media_id]
+                        properties:
+                          media_id:
+                            type: string
   /wechat/material/image:
     post:
       operationId: uploadWechatMaterial
@@ -40,14 +54,20 @@ paths:
       summary: 上传永久图片素材（封面用）
       description: |
         调用微信 cgi-bin/material/add_material?type=image，返回 media_id 与 url。
-        可传 multipart 文件（字段 file），或传表单字段 url（远程图片地址）。
+        multipart/form-data 中 file 与 url 至少传一个；两者都传时后端优先使用 url。
+        file 为本地上传文件；url 为后端下载的远程图片地址。
+        后端统一返回 HTTP 200 响应信封；业务成功与否看 err_code，素材字段位于 data。
       security:
         - BearerAuth: []
       requestBody:
+        required: true
         content:
           multipart/form-data:
             schema:
               type: object
+              anyOf:
+                - required: [file]
+                - required: [url]
               properties:
                 file:
                   type: string
@@ -55,14 +75,27 @@ paths:
                   description: 图片文件
                 url:
                   type: string
-                  description: 远程图片地址（与 file 二选一）
+                  description: 远程图片地址（与 file 至少传一个；同时传时优先 url）
       responses:
         '200':
-          description: success
+          description: 统一响应信封；业务错误也通过 err_code 返回
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UploadWechatMaterialResp'
+                allOf:
+                  - $ref: '#/components/schemas/WechatStandardResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        nullable: true
+                        description: 业务成功时包含永久素材 ID 和 URL；业务错误时为 null
+                        required: [media_id, url]
+                        properties:
+                          media_id:
+                            type: string
+                          url:
+                            type: string
 components:
   securitySchemes:
     BearerAuth:
@@ -73,10 +106,18 @@ components:
       type: object
       required:
         - title
+      allOf:
+        - anyOf:
+            - required: [content]
+            - required: [content_markdown]
+        - anyOf:
+            - required: [cover_url]
+            - required: [thumb_media_id]
       properties:
         title:
           type: string
           description: 标题
+          pattern: '\S'
         author:
           type: string
           description: 作者
@@ -85,19 +126,23 @@ components:
           description: 摘要（草稿列表展示）
         content:
           type: string
-          description: 正文 HTML（与 content_markdown 二选一，优先）
+          description: 正文 HTML（与 content_markdown 至少传一个；同时传时优先）
+          pattern: '\S'
         content_markdown:
           type: string
-          description: 正文 Markdown（后端转 HTML）
+          description: 正文 Markdown（后端转 HTML；与 content 至少传一个）
+          pattern: '\S'
         content_source_url:
           type: string
           description: 原文链接
         cover_url:
           type: string
-          description: 封面远程地址（与 thumb_media_id 二选一）
+          description: 封面远程地址（后端下载后上传为永久素材；与 thumb_media_id 至少传一个）
+          pattern: '\S'
         thumb_media_id:
           type: string
-          description: 封面永久素材 media_id（优先）
+          description: 封面永久素材 media_id（与 cover_url 同传时优先使用）
+          pattern: '\S'
         need_open_comment:
           type: integer
           description: 是否打开评论 0/1
@@ -109,12 +154,14 @@ components:
           description: 是否自动将正文外链图片上传微信图床并改写
     CreateWechatDraftResp:
       type: object
+      required: [media_id]
       properties:
         media_id:
           type: string
           description: 草稿 media_id
     UploadWechatMaterialResp:
       type: object
+      required: [media_id, url]
       properties:
         media_id:
           type: string
@@ -122,3 +169,19 @@ components:
         url:
           type: string
           description: 素材 url
+    WechatStandardResponse:
+      type: object
+      required: [err_code, msg, detail, data]
+      properties:
+        err_code:
+          type: integer
+          format: int32
+          description: 业务错误码，0 表示成功；业务错误仍使用 HTTP 200
+        msg:
+          type: string
+          description: 结果说明
+        detail:
+          type: string
+          description: 错误详情
+        data:
+          nullable: true
