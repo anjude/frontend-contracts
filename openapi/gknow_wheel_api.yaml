@@ -309,7 +309,7 @@ components:
             type: array
             items:
               type: string
-          description: 维度 key 到已选标签的映射；维度内 OR，维度间 AND
+          description: 维度 key 到已选标签的映射；维度内 OR，维度间 AND；空对象表示不限制筛选条件
         sort_mode:
           type: string
           enum: [recommended, random]
