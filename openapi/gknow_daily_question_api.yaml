@@ -1,0 +1,469 @@
+openapi: 3.0.3
+info:
+  title: 鹅懂个啥每日一问
+  version: 1.0.0
+security:
+  - bearerAuth: []
+paths:
+  /api/so/gknow/daily_question/list:
+    post:
+      operationId: getList
+      summary: 管理题库
+      responses:
+        '200':
+          description: 管理题库
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetListResp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetListReq'
+  /api/so/gknow/daily_question/detail:
+    get:
+      operationId: getDetail
+      summary: 按日期读题或管理员查题键
+      responses:
+        '200':
+          description: 按日期读题或管理员查题键
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetDetailResp'
+      parameters:
+        - in: query
+          name: day_date
+          schema:
+            type: string
+        - in: query
+          name: question_key
+          schema:
+            type: string
+  /api/so/gknow/daily_question/create:
+    post:
+      operationId: create
+      summary: 新建草稿
+      responses:
+        '200':
+          description: 新建草稿
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReq'
+  /api/so/gknow/daily_question/update:
+    post:
+      operationId: update
+      summary: 更新配置或撤回日期
+      responses:
+        '200':
+          description: 更新配置或撤回日期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateResp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReq'
+  /api/so/gknow/daily_question/vote:
+    post:
+      operationId: vote
+      summary: 提交或改选
+      responses:
+        '200':
+          description: 提交或改选
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetDetailResp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoteReq'
+  /api/so/gknow/daily_question/record/list:
+    post:
+      operationId: getRecords
+      summary: 我的选择
+      responses:
+        '200':
+          description: 我的选择
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetRecordsResp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetRecordsReq'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Option:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+      required:
+        - id
+        - text
+    Experiment:
+      type: object
+      properties:
+        template:
+          type: string
+          enum:
+            - commute
+            - membership
+            - overtime
+            - runway
+        amount:
+          type: integer
+        monthly:
+          type: integer
+        min:
+          type: integer
+        max:
+          type: integer
+        initial:
+          type: integer
+        step:
+          type: integer
+      required:
+        - template
+        - amount
+        - min
+        - max
+        - initial
+        - step
+    Content:
+      type: object
+      properties:
+        context:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        note:
+          type: string
+        share_title:
+          type: string
+        experiment:
+          $ref: '#/components/schemas/Experiment'
+      required:
+        - context
+        - options
+        - note
+        - share_title
+    Summary:
+      type: object
+      properties:
+        question_key:
+          type: string
+        question_type:
+          type: string
+        title:
+          type: string
+        display_order:
+          type: integer
+        question_status:
+          description: 1 为草稿或下架，2 为已发布
+          type: integer
+          enum:
+            - 1
+            - 2
+        content_version:
+          type: integer
+      required:
+        - question_key
+        - question_type
+        - title
+        - display_order
+        - question_status
+        - content_version
+    GetListReq:
+      type: object
+      properties:
+        offset:
+          type: integer
+        size:
+          type: integer
+        question_type:
+          type: string
+        question_status:
+          description: 1 为草稿或下架，2 为已发布
+          type: integer
+          enum:
+            - 1
+            - 2
+    GetListResp:
+      type: object
+      properties:
+        offset:
+          type: integer
+        size:
+          type: integer
+        total:
+          type: integer
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/Summary'
+      required:
+        - offset
+        - size
+        - total
+        - list
+    GetDetailReq:
+      type: object
+      properties:
+        day_date:
+          type: string
+        question_key:
+          type: string
+    Day:
+      type: object
+      properties:
+        day_date:
+          type: string
+        day_status:
+          type: string
+          enum:
+            - normal
+            - empty
+            - withdrawn
+            - future
+        answered:
+          type: boolean
+      required:
+        - day_date
+        - day_status
+    Distribution:
+      type: object
+      properties:
+        option_id:
+          type: string
+        count:
+          type: integer
+        percentage:
+          type: integer
+      required:
+        - option_id
+        - count
+        - percentage
+    Question:
+      type: object
+      properties:
+        question_key:
+          type: string
+        question_type:
+          type: string
+        title:
+          type: string
+        content_version:
+          type: integer
+        context:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+        share_title:
+          type: string
+        option_id:
+          type: string
+        chosen_at:
+          type: integer
+        total:
+          type: integer
+        distribution:
+          type: array
+          items:
+            $ref: '#/components/schemas/Distribution'
+        note:
+          type: string
+        experiment:
+          $ref: '#/components/schemas/Experiment'
+      required:
+        - question_key
+        - question_type
+        - title
+        - content_version
+        - context
+        - options
+        - share_title
+    GetDetailResp:
+      type: object
+      properties:
+        today:
+          type: string
+        day_date:
+          type: string
+        day_status:
+          type: string
+          enum:
+            - normal
+            - empty
+            - withdrawn
+            - future
+        week:
+          type: array
+          items:
+            $ref: '#/components/schemas/Day'
+        question:
+          $ref: '#/components/schemas/Question'
+        summary:
+          $ref: '#/components/schemas/Summary'
+        content:
+          $ref: '#/components/schemas/Content'
+    CreateReq:
+      type: object
+      properties:
+        question_key:
+          type: string
+        question_type:
+          type: string
+        title:
+          type: string
+        display_order:
+          type: integer
+        content:
+          $ref: '#/components/schemas/Content'
+      required:
+        - question_key
+        - question_type
+        - title
+        - display_order
+        - content
+    CreateResp:
+      type: object
+      properties:
+        question_key:
+          type: string
+        content_version:
+          type: integer
+      required:
+        - question_key
+        - content_version
+    UpdateReq:
+      type: object
+      properties:
+        question_key:
+          type: string
+        content_version:
+          type: integer
+        title:
+          type: string
+        display_order:
+          type: integer
+        question_type:
+          type: string
+        question_status:
+          description: 1 为草稿或下架，2 为已发布
+          type: integer
+          enum:
+            - 1
+            - 2
+        content:
+          $ref: '#/components/schemas/Content'
+        withdraw_date:
+          type: string
+      required:
+        - question_key
+        - content_version
+    UpdateResp:
+      type: object
+      properties:
+        question_key:
+          type: string
+        content_version:
+          type: integer
+      required:
+        - question_key
+        - content_version
+    VoteReq:
+      type: object
+      properties:
+        day_date:
+          type: string
+        question_key:
+          type: string
+        content_version:
+          type: integer
+        option_id:
+          type: string
+      required:
+        - day_date
+        - question_key
+        - content_version
+        - option_id
+    GetRecordsReq:
+      type: object
+      properties:
+        offset:
+          type: integer
+        size:
+          type: integer
+    Record:
+      type: object
+      properties:
+        question_key:
+          type: string
+        title:
+          type: string
+        option_id:
+          type: string
+        choice:
+          type: string
+        chosen_at:
+          type: integer
+        day_date:
+          type: string
+        available:
+          type: boolean
+      required:
+        - question_key
+        - title
+        - option_id
+        - choice
+        - chosen_at
+        - day_date
+        - available
+    GetRecordsResp:
+      type: object
+      properties:
+        offset:
+          type: integer
+        size:
+          type: integer
+        total:
+          type: integer
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/Record'
+      required:
+        - offset
+        - size
+        - total
+        - list

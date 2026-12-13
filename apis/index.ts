@@ -9,6 +9,7 @@ export { WechatApiPaths, createWechatApi } from './wechat'
 export { SkillApiPaths, createSkillApi } from './skill'
 export { OrganizationApiPaths, createOrganizationApi } from './organization'
 export { GknowWheelApiPaths, createGknowWheelApi } from './gknow-wheel'
+export { GknowDailyQuestionApiPaths, createGknowDailyQuestionApi } from './gknow-daily-question'
 
 export { AssessmentApiPaths, createAssessmentApi } from './assessment'
 export { AnalyticsApiPaths, createAnalyticsApi } from './analytics'

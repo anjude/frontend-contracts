@@ -175,6 +175,7 @@ function main() {
     'skill_api.yaml',
     'organization_api.yaml',
     'gknow_wheel_api.yaml',
+    'gknow_daily_question_api.yaml',
   ]
   const apiExports = []
   for (const f of files) {
