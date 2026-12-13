@@ -52,7 +52,7 @@ components:
     FeatureEvent:
       type: object
       additionalProperties: true
-      description: 服务端只解析定义字段，额外字段不会写入事件或用于身份判断。
+      description: 服务端只解析定义字段，额外字段不会写入事件或用于身份判断。项目 gknow 只校验业务标识在 assessment、daily_question、story、tool、game 白名单中，不限制功能和内容标识的组合。
       required: [event_id, visit_id, event_name, business_key, feature_key, item_key, source, occurred_at, app_version]
       properties:
         event_id: {$ref: '#/components/schemas/EventId'}
@@ -65,7 +65,7 @@ components:
         feature_key: {$ref: '#/components/schemas/ProjectOrBusinessKey'}
         item_key: {type: string, pattern: '^[a-zA-Z0-9_-]{0,64}$'}
         source: {type: string, enum: [home, catalog, daily_challenge, share, unknown]}
-        content_version: {type: integer, minimum: 1, maximum: 4294967295, description: 配置测试必填，其他功能省略。}
+        content_version: {type: integer, minimum: 0, maximum: 4294967295, description: 可选兼容字段；有内容版本时可上报，不影响事件接收。}
         occurred_at: {type: integer, minimum: 1, maximum: 4294967295, description: Unix 秒，最长迟到 48 小时，最多领先 5 分钟。}
         app_version: {type: string, pattern: '^[a-zA-Z0-9.+_-]{0,32}$'}
     BatchResponse:
@@ -89,4 +89,4 @@ components:
                 properties:
                   index: {type: integer, minimum: 0}
                   status: {type: string, enum: [accepted, rejected]}
-                  reason: {type: string, enum: [invalid_event, unknown_business, unknown_feature_item, invalid_time]}
+                  reason: {type: string, enum: [invalid_event, unknown_business, invalid_time]}
