@@ -24,10 +24,22 @@ export const SubscribeMsgType = {
 export type SubscribeMsgType = (typeof SubscribeMsgType)[keyof typeof SubscribeMsgType]
 
 
+export const UserPermission = { Admin: 1, AdFree: 2 } as const
+
+export function hasUserPermission(value: number | undefined, flag: typeof UserPermission[keyof typeof UserPermission]): boolean {
+  return ((value ?? 0) & flag) !== 0
+}
+
+export function userPermissionLabel(value: number): string {
+  const labels: string[] = []
+  if (hasUserPermission(value, UserPermission.Admin)) labels.push('管理员')
+  if (hasUserPermission(value, UserPermission.AdFree)) labels.push('免广告')
+  return labels.join(' · ') || '普通用户'
+}
+
 export namespace UserApi {
   export interface UserInfoView {
     openid: string
-    admin: 0 | 1
     nickName: string
     avatarUrl: string
     inviterOpenid?: string
@@ -100,7 +112,11 @@ export namespace UserApi {
     size?: number
   }
 
-  export interface GetUserListResp extends PaginationData<UserInfoView> {}
+  export interface AdminUserListItem extends UserInfoView {
+    appName: string
+  }
+
+  export interface GetUserListResp extends PaginationData<AdminUserListItem> {}
 
   export interface UpdateUserReq {
     nickName?: string
