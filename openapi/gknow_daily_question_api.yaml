@@ -168,6 +168,10 @@ components:
           type: string
         share_title:
           type: string
+        extra:
+          type: object
+          additionalProperties: true
+          description: 题目扩展配置，由客户端解析，普通用户答后可见
         experiment:
           $ref: '#/components/schemas/Experiment'
       required:
@@ -302,6 +306,10 @@ components:
             $ref: '#/components/schemas/Distribution'
         note:
           type: string
+        extra:
+          type: object
+          additionalProperties: true
+          description: 题目扩展配置，由客户端解析，普通用户答后可见
         experiment:
           $ref: '#/components/schemas/Experiment'
       required:

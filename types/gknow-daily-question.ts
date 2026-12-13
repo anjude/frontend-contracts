@@ -17,6 +17,7 @@ export namespace GknowDailyQuestionApi {
     options: Option[]
     note: string
     shareTitle: string
+    extra?: { [key: string]: unknown }
     experiment?: Experiment
   }
   export interface Summary {
@@ -66,6 +67,7 @@ export namespace GknowDailyQuestionApi {
     total?: number
     distribution?: Distribution[]
     note?: string
+    extra?: { [key: string]: unknown }
     experiment?: Experiment
   }
   export interface GetDetailResp {
