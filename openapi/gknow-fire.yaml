@@ -1,0 +1,112 @@
+openapi: 3.0.3
+info:
+  title: Gknow FIRE guide API
+  version: 1.0.0
+servers:
+  - url: /api/so
+paths:
+  /gknow/fire/prompt/list:
+    post:
+      operationId: gknowFirePromptList
+      summary: List fixed FIRE prompt templates
+      responses:
+        '200':
+          description: Fixed prompts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListResp' }
+  /gknow/fire/prompt/prepare:
+    post:
+      operationId: gknowFirePromptPrepare
+      summary: Prepare a prompt using the caller's Easy data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrepareReq' }
+      responses:
+        '200':
+          description: Prepared prompt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepareResp' }
+  /gknow/fire/easy/current:
+    post:
+      operationId: gknowFireEasyCurrent
+      summary: Read caller's Easy data or server defaults
+      responses:
+        '200':
+          description: Easy data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EasyCurrentResp' }
+  /gknow/fire/easy/save:
+    post:
+      operationId: gknowFireEasySave
+      summary: Save caller's Easy data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EasySaveReq' }
+      responses:
+        '200':
+          description: Saved Easy data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EasySaveResp' }
+components:
+  schemas:
+    EasyState:
+      type: object
+      required: [values, pick, factors, fixed]
+      properties:
+        values: { type: array, items: { type: string } }
+        pick: { type: integer }
+        goal_age: { type: integer }
+        factors: { type: array, items: { type: integer } }
+        fixed: { type: array, items: { type: number, nullable: true } }
+    PromptSummary:
+      type: object
+      required: [prompt_key, title, summary]
+      properties:
+        prompt_key: { type: string }
+        title: { type: string }
+        summary: { type: string }
+    ListResp:
+      type: object
+      required: [list]
+      properties:
+        list: { type: array, items: { $ref: '#/components/schemas/PromptSummary' } }
+    PrepareReq:
+      type: object
+      required: [prompt_key]
+      properties:
+        prompt_key: { type: string }
+        answers: { type: object, additionalProperties: { type: string } }
+    PrepareResp:
+      type: object
+      required: [prompt_key, title, text, missing_fields]
+      properties:
+        prompt_key: { type: string }
+        title: { type: string }
+        text: { type: string }
+        missing_fields: { type: array, items: { type: string } }
+    EasyCurrentResp:
+      type: object
+      required: [easy, saved]
+      properties:
+        easy: { $ref: '#/components/schemas/EasyState' }
+        saved: { type: boolean }
+        update_time: { type: integer, format: int64 }
+    EasySaveReq:
+      type: object
+      required: [easy]
+      properties:
+        easy: { $ref: '#/components/schemas/EasyState' }
+    EasySaveResp:
+      type: object
+      required: [saved, update_time]
+      properties:
+        saved: { type: boolean }
+        update_time: { type: integer, format: int64 }

@@ -891,7 +891,7 @@ components:
                 properties:
                   app_name:
                     type: string
-                    description: 注册来源（鹅懂个啥、豆流便签、未知或其他应用）
+                    description: 注册来源（鹅懂个啥、大鹅便签、未知或其他应用）
           description: 用户列表
 
     GetSubUserResp:
