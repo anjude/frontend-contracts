@@ -179,7 +179,7 @@ components:
           default: 20
         include_unpublished:
           type: boolean
-          description: 仅 Gknow 管理员可请求草稿和下架配置
+          description: 仅 Gknow 管理员可请求草稿；下架内容不返回
     GetListResp:
       type: object
       required: [total, list]
@@ -217,8 +217,8 @@ components:
           type: integer
         wheel_status:
           type: integer
-          enum: [0, 1]
-          description: 0 草稿或下架，1 已发布
+          enum: [0, 1, 2]
+          description: 0 草稿，1 已发布，2 已下架
         option_mode:
           type: integer
           enum: [0, 1]
@@ -252,7 +252,7 @@ components:
           type: string
         wheel_status:
           type: integer
-          enum: [0, 1]
+          enum: [0, 1, 2]
         content_version:
           type: integer
           minimum: 1
@@ -454,7 +454,7 @@ components:
           type: string
         wheel_status:
           type: integer
-          enum: [0, 1]
+          enum: [0, 1, 2]
     DeleteReq:
       type: object
       required: [wheel_key, expected_version]

@@ -6,7 +6,7 @@ export const AssessmentType = {
 export type AssessmentType = (typeof AssessmentType)[keyof typeof AssessmentType]
 
 /** 测试发布状态。 */
-export const AssessmentStatus = { Unpublished: 0, Published: 1 } as const
+export const AssessmentStatus = { Unpublished: 0, Published: 1, Archived: 2 } as const
 export type AssessmentStatus = (typeof AssessmentStatus)[keyof typeof AssessmentStatus]
 
 export namespace AssessmentApi {

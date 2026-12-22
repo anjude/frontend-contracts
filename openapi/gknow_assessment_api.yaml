@@ -65,8 +65,8 @@ components:
       description: 测试类型；数据库存文本，代码按枚举校验
     AssessmentStatus:
       type: integer
-      enum: [0, 1]
-      description: 0未发布，1已发布
+      enum: [0, 1, 2]
+      description: 0未发布，1已发布，2已下架
     GetAssessmentListReq:
       type: object
       properties:
