@@ -21,3 +21,5 @@ export * from './story'
 export * from './gknow-wheel'
 export * from './gknow-daily-question'
 export * from './gknow-fire'
+
+export * from './gknow-talk'

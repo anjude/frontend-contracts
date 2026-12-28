@@ -1,0 +1,189 @@
+openapi: 3.0.3
+info: { title: 好好说话 API, version: 1.0.0 }
+security:
+  - bearerAuth: []
+paths:
+  /api/so/gknow/talk/list:
+    post:
+      operationId: getTalkList
+      summary: 获取话术及分类摘要
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListRequest' }
+      responses:
+        '200':
+          description: 分页话术与全部分类摘要
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/ResponseEnvelope' }
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ListResponse' }
+  /api/so/gknow/talk/detail:
+    get:
+      operationId: getTalkDetail
+      summary: 按稳定键读取记录
+      parameters:
+        - { in: query, name: talk_key, required: true, schema: { $ref: '#/components/schemas/Key' } }
+        - { in: query, name: include_unpublished, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: data 为单条记录
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/ResponseEnvelope' }
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Record' }
+  /api/so/gknow/talk/create:
+    post:
+      operationId: createTalk
+      summary: 管理员新建草稿
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRequest' }
+      responses:
+        '200':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/ResponseEnvelope' }
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/WriteResponse' }
+  /api/so/gknow/talk/update:
+    post:
+      operationId: updateTalk
+      summary: 管理员按版本更新
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateRequest' }
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/ResponseEnvelope' }
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/WriteResponse' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    ResponseEnvelope:
+      type: object
+      required: [err_code, msg, detail, data]
+      properties:
+        err_code: { type: integer }
+        msg: { type: string }
+        detail: { type: string }
+        data: {}
+    Key: { type: string, pattern: '^[a-z][a-z0-9_]{0,47}$' }
+    Status: { type: integer, enum: [1, 2, 3], description: 草稿、发布、下架 }
+    Kind: { type: integer, enum: [1, 2, 3], description: 话术、场景、专题 }
+    Text: { type: string, minLength: 1, maxLength: 160 }
+    TalkContent:
+      type: object
+      additionalProperties: false
+      required: [question, answer, follow, reply, close, alt_label, alt_answer, scene_keys, topic_keys, tags]
+      properties:
+        question: { $ref: '#/components/schemas/Text' }
+        answer: { $ref: '#/components/schemas/Text' }
+        follow: { $ref: '#/components/schemas/Text' }
+        reply: { $ref: '#/components/schemas/Text' }
+        close: { $ref: '#/components/schemas/Text' }
+        alt_label: { $ref: '#/components/schemas/Text' }
+        alt_answer: { $ref: '#/components/schemas/Text' }
+        share_title: { $ref: '#/components/schemas/Text' }
+        scene_keys: { type: array, minItems: 1, maxItems: 9, uniqueItems: true, items: { $ref: '#/components/schemas/Key' } }
+        topic_keys: { type: array, maxItems: 10, uniqueItems: true, items: { $ref: '#/components/schemas/Key' } }
+        tags: { type: array, maxItems: 10, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 24 } }
+    GroupContent:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 24 }
+    Record:
+      type: object
+      required: [talk_key, kind, content, display_order, status, content_version]
+      properties:
+        talk_key: { $ref: '#/components/schemas/Key' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        content:
+          oneOf:
+            - { $ref: '#/components/schemas/TalkContent' }
+            - { $ref: '#/components/schemas/GroupContent' }
+        display_order: { type: integer, minimum: 0 }
+        status: { $ref: '#/components/schemas/Status' }
+        content_version: { type: integer, minimum: 1 }
+    GroupSummary:
+      type: object
+      required: [talk_key, name, display_order, status, content_version]
+      properties:
+        talk_key: { $ref: '#/components/schemas/Key' }
+        name: { type: string }
+        display_order: { type: integer, minimum: 0 }
+        status: { $ref: '#/components/schemas/Status' }
+        content_version: { type: integer, minimum: 1 }
+    ListRequest:
+      type: object
+      properties:
+        offset: { type: integer, minimum: 0, default: 0 }
+        size: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        include_unpublished: { type: boolean, default: false }
+    ListResponse:
+      type: object
+      required: [offset, size, total, list, scenes, topics]
+      properties:
+        offset: { type: integer }
+        size: { type: integer }
+        total: { type: integer }
+        list: { type: array, items: { $ref: '#/components/schemas/Record' } }
+        scenes: { type: array, items: { $ref: '#/components/schemas/GroupSummary' } }
+        topics: { type: array, items: { $ref: '#/components/schemas/GroupSummary' } }
+    CreateRequest:
+      type: object
+      required: [talk_key, kind, content]
+      properties:
+        talk_key: { $ref: '#/components/schemas/Key' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        content:
+          oneOf:
+            - { $ref: '#/components/schemas/TalkContent' }
+            - { $ref: '#/components/schemas/GroupContent' }
+        display_order: { type: integer, minimum: 0, default: 0 }
+    UpdateRequest:
+      type: object
+      required: [talk_key, expected_version]
+      description: content、display_order、status 至少传一个
+      properties:
+        talk_key: { $ref: '#/components/schemas/Key' }
+        expected_version: { type: integer, minimum: 1 }
+        content:
+          oneOf:
+            - { $ref: '#/components/schemas/TalkContent' }
+            - { $ref: '#/components/schemas/GroupContent' }
+        display_order: { type: integer, minimum: 0 }
+        status: { $ref: '#/components/schemas/Status' }
+    WriteResponse:
+      type: object
+      required: [talk_key, content_version]
+      properties:
+        talk_key: { $ref: '#/components/schemas/Key' }
+        content_version: { type: integer, minimum: 1 }

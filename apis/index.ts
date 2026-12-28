@@ -15,3 +15,5 @@ export { GknowFireApiPaths, createGknowFireApi } from './gknow-fire'
 export { AssessmentApiPaths, createAssessmentApi } from './assessment'
 export { AnalyticsApiPaths, createAnalyticsApi } from './analytics'
 export { StoryApiPaths, createStoryApi } from './story'
+
+export { GknowTalkApiPaths, createGknowTalkApi } from './gknow-talk'
