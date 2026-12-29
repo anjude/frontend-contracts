@@ -4,7 +4,7 @@ info:
   description: |
     主题管理相关接口，包括：
     - 主题管理：创建、查询、更新、删除主题
-    - 主题记录：创建、查询、更新、删除主题记录，支持置顶功能
+    - 主题记录：创建、查询、更新、删除主题记录，支持置顶和置底
 
     ## 主题类型枚举 (TopicType)
     - 1: 原主题 (Topic)
@@ -257,7 +257,7 @@ paths:
       description: |
         分页获取主题记录列表，支持按多个主题ID和主题类型筛选。
 
-        排序规则：按 `top DESC, create_time DESC` 排序，置顶的日志会排在前面。
+        排序规则：按 `top DESC, create_time DESC` 排序，依次显示置顶、普通、置底记录。
 
         层级：通过 `parent_log_id` 控制，不传或传 0 返回根记录（事件），传 X 返回 X 的子记录（跟进）。根记录 level=0，最多创建两层跟进（最大 level=2）。
       operationId: getTopicLogList
@@ -394,10 +394,9 @@ paths:
       description: |
         更新主题记录信息，支持部分更新。只有传递的字段才会更新。
 
-        **置顶功能**：
-        - 置顶日志：传入 `top` 字段，值为时间戳（如 `utils.GetTimeStamp()` 获取的值），数字越大越靠前
-        - 取消置顶：传入 `top: 0`
-        - 列表排序：置顶的日志会按 `top` 值降序排列，`top` 值越大越靠前
+        **记录排序**：
+        - 置顶传当前 Unix 秒数，置底传其相反数，恢复普通排序传 0。
+        - 后置顶的排在更前，后置底的排在更后。权重相同时按创建时间倒序排列。
 
         示例：
         - 只更新内容: `{"id": 1, "content": "新内容"}`
@@ -406,7 +405,8 @@ paths:
         - 更新标记位: `{"id": 1, "mark": 1}`
         - 更新主题ID: `{"id": 1, "topic_id": 2}`
         - 置顶日志: `{"id": 1, "top": 1704067200}` (传入当前时间戳)
-        - 取消置顶: `{"id": 1, "top": 0}`
+        - 置底日志: `{"id": 1, "top": -1704067200}`
+        - 恢复普通排序: `{"id": 1, "top": 0}`
       operationId: updateTopicLog
       security:
         - BearerAuth: []
@@ -735,7 +735,7 @@ components:
         top:
           type: integer
           format: int32
-          description: 置顶权重（传入时间戳实现置顶，传入0取消置顶）
+          description: 排序权重（正秒数置顶，负秒数置底，0 恢复普通排序）
 
     DeleteTopicLogReq:
       type: object
