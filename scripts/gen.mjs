@@ -33,6 +33,10 @@ const OVERRIDES = {
   'user.getUser': 'UserInfoView',
   'user.getByOpenid': 'UserInfoView',
   'user.getSubUser': 'UserSubView',
+  'crazy-goose.getPlayerDetail': 'MeResp',
+  'crazy-goose.updatePlayerProgress': 'ProgressResp',
+  'crazy-goose.runAction': 'RunsResp',
+  'crazy-goose.listRank': 'RankResp',
 }
 
 // user_api.yaml -> user ; message_subscribe_api.yaml -> message-subscribe
@@ -177,7 +181,7 @@ function main() {
     'organization_api.yaml',
     'gknow_wheel_api.yaml',
     'gknow_daily_question_api.yaml',
-    'game_api.yaml',
+    'crazy_goose_api.yaml',
   ]
   const apiExports = []
   for (const f of files) {

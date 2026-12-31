@@ -1,0 +1,285 @@
+openapi: 3.0.3
+info:
+  title: 疯狂大鹅 API
+  version: 1.0.0
+  description: 疯狂大鹅专用业务接口。身份与 game_key 由服务端根据已认证小游戏 AppID、用户和注册规则确定；不接受客户端指定其他游戏或玩家。
+servers:
+  - url: /api/so
+security:
+  - bearerAuth: []
+paths:
+  /crazy_goose/player/detail:
+    get:
+      operationId: getPlayerDetail
+      x-no-query: true
+      summary: 读取本人游戏进度、成绩、身份展示、规则版本与开关
+      description: 登录后查询。无 query 参数；本人和榜单头像昵称来自同一应用的 User 资料，首次登录使用已初始化的默认资料，已有微信资料直接展示；用户授权更新资料调用既有 /api/so/user/update。最高分与好友同步成绩只来自已成功持久化的在线局分数同步或终局。
+      responses:
+        '200':
+          description: HTTP 200 内使用 err_code 表达业务状态。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeResponse'}
+  /crazy_goose/player/progress/update:
+    post:
+      operationId: updatePlayerProgress
+      summary: 同步本人非成绩游戏进度
+      description: 无 query 参数。progress_data 是客户端拥有的完整游戏进度 JSON 字符串，后端仅验格式和大小，保存后原样读取；不负责解析关卡、图鉴或合并。首次为空对象 {}。进度字符串不会影响全服成绩。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProgressReq'}
+      responses:
+        '200':
+          description: 仅返回已确认进度字符串；进度上报不查询或创建成绩。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProgressResponse'}
+  /crazy_goose/run/action:
+    post:
+      operationId: runAction
+      summary: 开局、同步分数或结算同一局在线游戏
+      description: 客户端决定成绩、状态和入榜资格，同局按顺序发送。服务端按玩家和对局同步数据，按榜单保存最高分。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RunsReq'}
+      responses:
+        '200':
+          description: 开局返回 StartResp；分数同步返回 ScoreResp；真正终局返回 FinishResp。业务错误通过 err_code 表示。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunsResponse'}
+  /crazy_goose/rank/list:
+    get:
+      operationId: listRank
+      summary: 查询当前全服日榜或周榜
+      description: 仅支持指定关卡及规则版本的日1/周2榜。一次返回前 100 人，另附本人名次和成绩，同分玩家各占一行。好友历史榜由本人可信 friend_sync 同步到微信开放数据域，不调用此接口。
+      parameters:
+        - {name: stage_id, in: query, required: true, schema: {$ref: '#/components/schemas/PositiveUInt32'}}
+        - {name: rule_version, in: query, required: true, schema: {$ref: '#/components/schemas/PositiveUInt32'}}
+        - {name: period_type, in: query, required: true, schema: {type: integer, enum: [1, 2]}}
+      responses:
+        '200':
+          description: 返回全服榜单、本人当前名次与本周期严格高于本人的上一名玩家（无记录或无上一名时为 null）。同分并列名次，展示顺序按内部玩家编号稳定排列，不公开内部编号。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RankResponse'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    UInt32: {type: integer, minimum: 0, maximum: 4294967295}
+    PositiveUInt32: {type: integer, minimum: 1, maximum: 4294967295}
+    UUID:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    RunID:
+      type: string
+      pattern: '^[1-9][0-9]*$'
+      maxLength: 19
+      description: 正十进制有符号 64 位整数的字符串；禁止数值型传输及前导零。
+    Outcome: {type: integer, minimum: 0, maximum: 255, description: 客户端定义结束原因}
+    ProgressData:
+      type: string
+      description: 客户端完整游戏进度 JSON 字符串，最多 16 KiB UTF-8。后端不解析内部业务字段。
+    ResultData:
+      type: string
+      description: 客户端对局个性化结果 JSON 字符串，最多 4 KiB UTF-8。后端不解析内部业务字段。
+    StartReq:
+      type: object
+      additionalProperties: false
+      required: [run_action, attempt_id, stage_id, rule_version]
+      properties:
+        run_action: {type: string, enum: [start]}
+        attempt_id: {$ref: '#/components/schemas/UUID'}
+        stage_id: {$ref: '#/components/schemas/PositiveUInt32'}
+        rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+    ScoreReq:
+      type: object
+      additionalProperties: false
+      required: [run_action, run_id, attempt_id, result_score, run_state, rank_eligible]
+      properties:
+        run_action: {type: string, enum: [score]}
+        run_id: {$ref: '#/components/schemas/RunID'}
+        attempt_id: {$ref: '#/components/schemas/UUID'}
+        result_score: {$ref: '#/components/schemas/UInt32'}
+        run_state: {type: integer, minimum: 0, maximum: 255}
+        rank_eligible: {type: boolean}
+    FinishReq:
+      type: object
+      additionalProperties: false
+      required: [run_action, run_id, attempt_id, run_outcome, result_score, rank_eligible, result_data]
+      properties:
+        run_action: {type: string, enum: [finish]}
+        run_id: {$ref: '#/components/schemas/RunID'}
+        attempt_id: {$ref: '#/components/schemas/UUID'}
+        run_outcome: {$ref: '#/components/schemas/Outcome'}
+        result_score: {$ref: '#/components/schemas/UInt32'}
+        rank_eligible: {type: boolean, description: 客户端声明本局参与排行榜}
+        result_data: {$ref: '#/components/schemas/ResultData'}
+    RunsReq:
+      description: JSON 请求体最多 40 KiB。按 run_action 区分必需字段；请按声明的结构提交，普通传输字段由通用绑定处理，JSON 字符串内部数据由客户端维护。
+      oneOf:
+        - $ref: '#/components/schemas/StartReq'
+        - $ref: '#/components/schemas/ScoreReq'
+        - $ref: '#/components/schemas/FinishReq'
+      discriminator:
+        propertyName: run_action
+        mapping:
+          start: '#/components/schemas/StartReq'
+          score: '#/components/schemas/ScoreReq'
+          finish: '#/components/schemas/FinishReq'
+    ProgressReq:
+      type: object
+      additionalProperties: false
+      required: [progress_data]
+      properties:
+        progress_data: {$ref: '#/components/schemas/ProgressData'}
+    Flags:
+      type: object
+      required: [sync_enabled, rank_enabled, analytics_enabled]
+      properties:
+        sync_enabled: {type: boolean}
+        rank_enabled: {type: boolean}
+        analytics_enabled: {type: boolean}
+    BestRecord:
+      type: object
+      required: [stage_id, rule_version, best_score]
+      properties:
+        stage_id: {$ref: '#/components/schemas/PositiveUInt32'}
+        rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+        best_score: {$ref: '#/components/schemas/UInt32'}
+    FriendSync:
+      type: object
+      required: [stage_id, rule_version, rank_metric, metric_value]
+      properties:
+        stage_id: {$ref: '#/components/schemas/PositiveUInt32'}
+        rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+        rank_metric: {type: string, enum: [score]}
+        metric_value: {$ref: '#/components/schemas/UInt32'}
+    ProgressResp:
+      type: object
+      required: [progress_data]
+      properties:
+        progress_data: {$ref: '#/components/schemas/ProgressData'}
+    MeResp:
+      allOf:
+        - $ref: '#/components/schemas/ProgressResp'
+        - type: object
+          required: [public_no, rule_version, game_flags, display_name, avatar_ref, friend_sync, best_records]
+          properties:
+            public_no: {type: string}
+            rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+            game_flags: {$ref: '#/components/schemas/Flags'}
+            display_name: {type: string, description: User表当前昵称}
+            avatar_ref: {type: string, description: User表当前头像URL}
+            friend_sync: {type: array, items: {$ref: '#/components/schemas/FriendSync'}}
+            best_records: {type: array, items: {$ref: '#/components/schemas/BestRecord'}}
+    StartResp:
+      type: object
+      additionalProperties: false
+      required: [run_id]
+      properties:
+        run_id: {$ref: '#/components/schemas/RunID'}
+    ScoreResp:
+      type: object
+      additionalProperties: false
+      required: [run_id, result_score, friend_sync]
+      properties:
+        run_id: {$ref: '#/components/schemas/RunID'}
+        result_score: {$ref: '#/components/schemas/UInt32'}
+        friend_sync: {type: array, items: {$ref: '#/components/schemas/FriendSync'}}
+    FinishResp:
+      type: object
+      additionalProperties: false
+      required: [run_id, run_state, rank_eligible, friend_sync]
+      properties:
+        run_id: {$ref: '#/components/schemas/RunID'}
+        run_state: {type: integer, enum: [2], description: 已结算}
+        rank_eligible: {type: boolean}
+        friend_sync: {type: array, items: {$ref: '#/components/schemas/FriendSync'}}
+    RunsResp:
+      oneOf:
+        - $ref: '#/components/schemas/StartResp'
+        - $ref: '#/components/schemas/ScoreResp'
+        - $ref: '#/components/schemas/FinishResp'
+    RankRow:
+      type: object
+      required: [rank_position, public_no, metric_value, display_name, avatar_ref]
+      properties:
+        rank_position: {type: integer, format: int64}
+        public_no: {type: string}
+        metric_value: {$ref: '#/components/schemas/UInt32'}
+        display_name: {type: string}
+        avatar_ref: {type: string}
+    NullableRankRow:
+      type: object
+      nullable: true
+      required: [rank_position, public_no, metric_value, display_name, avatar_ref]
+      properties:
+        rank_position: {type: integer, format: int64}
+        public_no: {type: string}
+        metric_value: {$ref: '#/components/schemas/UInt32'}
+        display_name: {type: string}
+        avatar_ref: {type: string}
+    RankResp:
+      type: object
+      required: [rank_rows, player_rank, previous_rank]
+      properties:
+        rank_rows: {type: array, items: {$ref: '#/components/schemas/RankRow'}}
+        player_rank: {$ref: '#/components/schemas/NullableRankRow'}
+        previous_rank: {$ref: '#/components/schemas/NullableRankRow'}
+    SuccessEnvelope:
+      type: object
+      required: [err_code, msg, detail, data]
+      properties:
+        err_code: {type: integer, enum: [0]}
+        msg: {type: string}
+        detail: {type: string}
+    ErrorEnvelope:
+      type: object
+      required: [err_code, msg, detail, data]
+      properties:
+        err_code: {type: integer, maximum: -1}
+        msg: {type: string}
+        detail: {type: string}
+        data: {type: object, nullable: true, enum: [null]}
+    MeResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/MeResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'
+    ProgressResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/ProgressResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'
+    RunsResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/RunsResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'
+    RankResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/RankResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'
