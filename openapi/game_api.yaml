@@ -1,0 +1,377 @@
+openapi: 3.0.3
+info:
+  title: 通用小游戏 API
+  version: 1.0.0
+  description: 本期游戏业务接口。身份与 game_key 由服务端根据已认证小游戏 AppID、用户和注册规则确定；不接受客户端指定其他游戏、玩家或内部测试标志。
+servers:
+  - url: /api/so
+security:
+  - bearerAuth: []
+paths:
+  /game/me:
+    get:
+      operationId: me
+      x-no-query: true
+      summary: 读取本人游戏进度、成绩、身份展示、模式与开关
+      description: 登录后查询。无 query 参数；个人纪录与好友同步成绩只来自已成功持久化的在线终局。
+      responses:
+        '200':
+          description: HTTP 200 内使用 err_code 表达业务状态。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeResponse'}
+  /game/me/update:
+    post:
+      operationId: meUpdate
+      summary: 设置或撤回本人公开资料授权
+      description: 无 query 参数。enabled=true 由本人明确同意在本游戏全服榜展示，昵称与头像必须同时提供或同时省略以复用合法本人资料；撤回 enabled=false 接受任意正 uint16 version，禁止携带昵称头像，恢复安全默认身份。开启需当前合同版本1。好友授权不代替本人公开授权。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileReq'}
+      responses:
+        '200':
+          description: 返回本人授权及实际展示资料。业务错误见 err_code。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileResponse'}
+  /game/progress:
+    post:
+      operationId: progress
+      summary: 同步本人非成绩游戏进度
+      description: 无 query 参数。仅允许游戏注册规则识别的进度内容，例如已解锁图鉴；不得提交本地最高分、records 或未确认历史成绩。data 的 JSON 序列化内容最多 16 KiB。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProgressReq'}
+      responses:
+        '200':
+          description: 返回已确认进度和服务端个人纪录，进度上报不创建成绩。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProgressResponse'}
+  /game/runs:
+    post:
+      operationId: runs
+      summary: 开局或结算同一局在线游戏
+      description: 无 query 参数。action=start/finish 严格分型；同 attempt_id 重试参数必须相同。没有服务端正常开局记录的本地局不提交 finish；仍能退三投救场的暂败局不提交终局。仅当前结果页可重试瞬时错误，不持久补传。play_context=test 由服务器实时核验 Admin，内部测试记录不参与正式成绩、排行和好友同步，不能在终局改为普通局。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RunsReq'}
+      responses:
+        '200':
+          description: 开局返回 StartResp；真正终局返回 FinishResp。业务错误通过 err_code 表示。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunsResponse'}
+  /game/rank:
+    get:
+      operationId: rank
+      summary: 查询当前全服日榜或周榜
+      description: 仅支持游戏注册规则配置的日1/周2榜。查询参数必须各出现一次且不得附带其他参数。好友历史榜由本人可信 friend_sync 同步到微信开放数据域，不调用此接口。
+      parameters:
+        - {name: stage_id, in: query, required: true, schema: {$ref: '#/components/schemas/PositiveUInt32'}}
+        - {name: rule_version, in: query, required: true, schema: {$ref: '#/components/schemas/PositiveUInt32'}}
+        - {name: period_type, in: query, required: true, schema: {type: integer, enum: [1, 2]}}
+      responses:
+        '200':
+          description: 返回全服榜单、本人当前名次与前一周期名次（无记录时为 null）。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RankResponse'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    UInt32: {type: integer, minimum: 0, maximum: 4294967295}
+    PositiveUInt32: {type: integer, minimum: 1, maximum: 4294967295}
+    SchemaVersion: {type: integer, minimum: 1, maximum: 65535}
+    UnixSeconds: {type: integer, minimum: 0, maximum: 4294967295, description: Unix 秒}
+    UUID:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    RunID:
+      type: string
+      pattern: '^[1-9][0-9]*$'
+      maxLength: 19
+      description: 正十进制有符号 64 位整数的字符串；禁止数值型传输及前导零。
+    PlayContext: {type: string, enum: [normal, test], default: normal}
+    Outcome: {type: integer, enum: [1, 2, 3, 4], description: 胜1 失败2 超时3 退出4}
+    RunState: {type: integer, enum: [1, 2, 3, 4], description: 进行1 通过2 隔离3 中断4}
+    RankMetric: {type: string, enum: [score, actions, duration]}
+    RankType: {type: string, enum: [none, score_desc, actions_asc, duration_asc]}
+    PeriodType: {type: integer, enum: [1, 2, 3], description: 日1 周2 内部历史3}
+    Envelope:
+      type: object
+      additionalProperties: false
+      required: [schema_version, data]
+      properties:
+        schema_version: {$ref: '#/components/schemas/SchemaVersion'}
+        data:
+          type: object
+          additionalProperties: true
+          description: 服务端按各游戏及 schema_version 核验的结构化 JSON 对象，不是任意数组、字符串或 null。疯狂大鹅 v1 progress.data 使用 passed (1/2 已通关关卡 ID 集合)、atlas (k 1..10 及 date YYYY-MM-DD)，result_detail.data 使用 energy、best_chain、tools_used；其他游戏由各自服务端注册规则决定。
+    StartReq:
+      type: object
+      additionalProperties: false
+      required: [action, attempt_id, stage_id, rule_version]
+      properties:
+        action: {type: string, enum: [start]}
+        attempt_id: {$ref: '#/components/schemas/UUID'}
+        stage_id: {$ref: '#/components/schemas/PositiveUInt32'}
+        rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+        play_context: {$ref: '#/components/schemas/PlayContext'}
+    FinishReq:
+      type: object
+      additionalProperties: false
+      required: [action, run_id, attempt_id, outcome, score, actions, active_ms, result_detail]
+      properties:
+        action: {type: string, enum: [finish]}
+        run_id: {$ref: '#/components/schemas/RunID'}
+        attempt_id: {$ref: '#/components/schemas/UUID'}
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        score: {$ref: '#/components/schemas/UInt32'}
+        actions: {$ref: '#/components/schemas/UInt32'}
+        active_ms: {$ref: '#/components/schemas/UInt32'}
+        result_detail:
+          allOf: [{$ref: '#/components/schemas/Envelope'}]
+          description: data 的 JSON 序列化内容最多 4 KiB。
+    RunsReq:
+      description: JSON 请求体最多 20 KiB，禁止未知、重复、混用字段及 null。
+      oneOf:
+        - $ref: '#/components/schemas/StartReq'
+        - $ref: '#/components/schemas/FinishReq'
+      discriminator:
+        propertyName: action
+        mapping:
+          start: '#/components/schemas/StartReq'
+          finish: '#/components/schemas/FinishReq'
+    ProgressReq:
+      type: object
+      additionalProperties: false
+      required: [progress]
+      properties:
+        progress: {$ref: '#/components/schemas/Envelope'}
+    ProfileGrantExplicitReq:
+      type: object
+      additionalProperties: false
+      required: [action, enabled, version, nick_name, avatar_ref]
+      properties:
+        action: {type: string, enum: [set_public_profile]}
+        enabled: {type: boolean, enum: [true]}
+        version: {type: integer, enum: [1]}
+        nick_name: {type: string, minLength: 1}
+        avatar_ref: {type: string, minLength: 1}
+    ProfileGrantReuseReq:
+      type: object
+      additionalProperties: false
+      required: [action, enabled, version]
+      properties:
+        action: {type: string, enum: [set_public_profile]}
+        enabled: {type: boolean, enum: [true]}
+        version: {type: integer, enum: [1]}
+    ProfileRevokeReq:
+      type: object
+      additionalProperties: false
+      required: [action, enabled, version]
+      properties:
+        action: {type: string, enum: [set_public_profile]}
+        enabled: {type: boolean, enum: [false]}
+        version: {$ref: '#/components/schemas/SchemaVersion'}
+    ProfileReq:
+      oneOf:
+        - $ref: '#/components/schemas/ProfileGrantExplicitReq'
+        - $ref: '#/components/schemas/ProfileGrantReuseReq'
+        - $ref: '#/components/schemas/ProfileRevokeReq'
+    Flags:
+      type: object
+      required: [sync, rank, analytics, profile_public]
+      properties:
+        sync: {type: boolean}
+        rank: {type: boolean}
+        analytics: {type: boolean}
+        profile_public: {type: boolean}
+    Mode:
+      type: object
+      required: [id, rule_version, rank_type, rank_periods, friend_rank]
+      properties:
+        id: {$ref: '#/components/schemas/PositiveUInt32'}
+        rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+        rank_type: {$ref: '#/components/schemas/RankType'}
+        rank_periods: {type: array, items: {type: string, enum: [day, week]}}
+        friend_rank: {type: string, enum: [all_time, '']}
+    Record:
+      type: object
+      required: [stage_id, rule_version, period_type, period_key, score, actions, active_ms, result_detail]
+      properties:
+        stage_id: {$ref: '#/components/schemas/PositiveUInt32'}
+        rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+        period_type: {$ref: '#/components/schemas/PeriodType'}
+        period_key: {$ref: '#/components/schemas/UInt32'}
+        score: {$ref: '#/components/schemas/UInt32'}
+        actions: {$ref: '#/components/schemas/UInt32'}
+        active_ms: {$ref: '#/components/schemas/UInt32'}
+        result_detail: {$ref: '#/components/schemas/Envelope'}
+    FriendSync:
+      type: object
+      required: [stage_id, rule_version, rank_metric, metric_value, run_id]
+      properties:
+        stage_id: {$ref: '#/components/schemas/PositiveUInt32'}
+        rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+        rank_metric: {$ref: '#/components/schemas/RankMetric'}
+        metric_value: {$ref: '#/components/schemas/UInt32'}
+        run_id: {$ref: '#/components/schemas/RunID'}
+    PublicProfile:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: {type: boolean}
+        version: {type: integer, enum: [1]}
+        consented_at: {$ref: '#/components/schemas/UnixSeconds'}
+        nick_name: {type: string}
+        avatar_ref: {type: string}
+    ProfileResp:
+      type: object
+      required: [public_profile, display_name, avatar_ref]
+      properties:
+        public_profile: {$ref: '#/components/schemas/PublicProfile'}
+        display_name: {type: string}
+        avatar_ref: {type: string}
+    ProgressResp:
+      type: object
+      required: [progress, records]
+      properties:
+        progress: {$ref: '#/components/schemas/Envelope'}
+        records: {type: array, items: {$ref: '#/components/schemas/Record'}}
+    MeResp:
+      allOf:
+        - $ref: '#/components/schemas/ProgressResp'
+        - $ref: '#/components/schemas/ProfileResp'
+        - type: object
+          required: [game_key, public_no, modes, server_time, flags, config_version, friend_sync]
+          properties:
+            game_key: {type: string}
+            public_no: {type: string}
+            modes: {type: array, items: {$ref: '#/components/schemas/Mode'}}
+            server_time: {$ref: '#/components/schemas/UnixSeconds'}
+            flags: {$ref: '#/components/schemas/Flags'}
+            config_version: {$ref: '#/components/schemas/UInt32'}
+            friend_sync: {type: array, items: {$ref: '#/components/schemas/FriendSync'}}
+    StartResp:
+      type: object
+      additionalProperties: false
+      required: [run_id, expires_at, rule_version, is_internal]
+      properties:
+        run_id: {$ref: '#/components/schemas/RunID'}
+        expires_at: {$ref: '#/components/schemas/UnixSeconds'}
+        rule_version: {$ref: '#/components/schemas/PositiveUInt32'}
+        is_internal: {type: boolean}
+    FinishResp:
+      type: object
+      additionalProperties: false
+      required: [run_id, state, reason, eligible, day_key, week_key, friend_sync]
+      properties:
+        run_id: {$ref: '#/components/schemas/RunID'}
+        state: {$ref: '#/components/schemas/RunState'}
+        reason: {type: string}
+        eligible: {type: boolean}
+        day_key: {$ref: '#/components/schemas/UInt32'}
+        week_key: {$ref: '#/components/schemas/UInt32'}
+        friend_sync: {type: array, items: {$ref: '#/components/schemas/FriendSync'}}
+    RunsResp:
+      oneOf:
+        - $ref: '#/components/schemas/StartResp'
+        - $ref: '#/components/schemas/FinishResp'
+    RankRow:
+      type: object
+      required: [rank, public_no, metric_value, display_name, avatar_ref]
+      properties:
+        rank: {type: integer, format: int64}
+        public_no: {type: string}
+        metric_value: {$ref: '#/components/schemas/UInt32'}
+        display_name: {type: string}
+        avatar_ref: {type: string}
+    NullableRankRow:
+      type: object
+      nullable: true
+      required: [rank, public_no, metric_value, display_name, avatar_ref]
+      properties:
+        rank: {type: integer, format: int64}
+        public_no: {type: string}
+        metric_value: {$ref: '#/components/schemas/UInt32'}
+        display_name: {type: string}
+        avatar_ref: {type: string}
+    RankResp:
+      type: object
+      required: [period_key, rank_metric, rank_direction, rows, me, previous, as_of]
+      properties:
+        period_key: {$ref: '#/components/schemas/UInt32'}
+        rank_metric: {$ref: '#/components/schemas/RankMetric'}
+        rank_direction: {type: string, enum: [desc, asc]}
+        rows: {type: array, items: {$ref: '#/components/schemas/RankRow'}}
+        me: {$ref: '#/components/schemas/NullableRankRow'}
+        previous: {$ref: '#/components/schemas/NullableRankRow'}
+        as_of: {$ref: '#/components/schemas/UnixSeconds'}
+    SuccessEnvelope:
+      type: object
+      required: [err_code, msg, detail, data]
+      properties:
+        err_code: {type: integer, enum: [0]}
+        msg: {type: string}
+        detail: {type: string}
+    ErrorEnvelope:
+      type: object
+      required: [err_code, msg, detail, data]
+      properties:
+        err_code: {type: integer, maximum: -1}
+        msg: {type: string}
+        detail: {type: string}
+        data: {type: object, nullable: true, enum: [null]}
+    MeResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/MeResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'
+    ProfileResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/ProfileResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'
+    ProgressResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/ProgressResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'
+    RunsResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/RunsResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'
+    RankResponse:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/SuccessEnvelope'
+            - type: object
+              properties:
+                data: {$ref: '#/components/schemas/RankResp'}
+        - $ref: '#/components/schemas/ErrorEnvelope'

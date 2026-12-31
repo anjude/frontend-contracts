@@ -23,3 +23,4 @@ export * from './gknow-daily-question'
 export * from './gknow-fire'
 
 export * from './gknow-talk'
+export * from './game'

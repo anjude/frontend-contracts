@@ -9,7 +9,7 @@ paths:
     post:
       operationId: collectFeatureEvents
       summary: 批量上报一个项目的功能事件
-      description: 所有业务结果使用 HTTP 200 和 err_code 表示。服务端按项目核验 JWT，并从凭证读取 app_id 和 actor_key；请求中额外字段会被忽略。
+      description: 所有业务结果使用 HTTP 200 和 err_code 表示。服务端按登记项目核验 JWT，并从凭证读取 app_id 和 actor_key；请求中额外字段会被忽略。业务事件仅作为分析数据，不参与成绩或业务状态写入。
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -52,19 +52,26 @@ components:
     FeatureEvent:
       type: object
       additionalProperties: true
-      description: 服务端只解析定义字段，额外字段不会写入事件或用于身份判断。项目 gknow 只校验业务标识在 assessment、daily_question、story、tool、game 白名单中，不限制功能和内容标识的组合。
+      description: 服务端只解析定义字段，额外字段不会写入事件或用于身份判断。登记项目自行约定事件、业务、功能及内容含义，服务端统一校验标识格式和时间等边界，不依赖具体游戏业务表；gknow 项目保持既有事件、来源和 business_key 白名单兼容。
       required: [event_id, visit_id, event_name, business_key, feature_key, item_key, source, occurred_at, app_version]
       properties:
         event_id: {$ref: '#/components/schemas/EventId'}
         visit_id: {$ref: '#/components/schemas/EventId'}
         attempt_id:
           allOf: [{$ref: '#/components/schemas/EventId'}]
-          description: 开始和完成必填，打开和分享省略。
-        event_name: {type: string, enum: [feature_open, feature_start, feature_complete, feature_share_intent]}
-        business_key: {$ref: '#/components/schemas/ProjectOrBusinessKey'}
+          description: 可选 UUID 关联标识，不要求对应游戏局次记录。通用 feature_start/feature_complete 必填，feature_open/feature_share_intent 必须省略，其他事件可选。
+        event_name:
+          allOf: [{$ref: '#/components/schemas/ProjectOrBusinessKey'}]
+          description: 项目自定义稳定事件标识。gknow 保留 feature_open、feature_start、feature_complete、feature_share_intent 四类事件。
+        business_key:
+          allOf: [{$ref: '#/components/schemas/ProjectOrBusinessKey'}]
+          description: 项目自定义业务标识；gknow 保留 assessment、daily_question、story、tool、game、talk 白名单。
         feature_key: {$ref: '#/components/schemas/ProjectOrBusinessKey'}
         item_key: {type: string, pattern: '^[a-zA-Z0-9_-]{0,64}$'}
-        source: {type: string, enum: [home, catalog, daily_challenge, share, unknown]}
+        source:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{0,23}$'
+          description: 项目自定义入口标识。gknow 保留 home、catalog、daily_challenge、share、unknown 五种来源。
         content_version: {type: integer, minimum: 0, maximum: 4294967295, description: 可选兼容字段；有内容版本时可上报，不影响事件接收。}
         occurred_at: {type: integer, minimum: 1, maximum: 4294967295, description: Unix 秒，最长迟到 48 小时，最多领先 5 分钟。}
         app_version: {type: string, pattern: '^[a-zA-Z0-9.+_-]{0,32}$'}
@@ -89,4 +96,4 @@ components:
                 properties:
                   index: {type: integer, minimum: 0}
                   status: {type: string, enum: [accepted, rejected]}
-                  reason: {type: string, enum: [invalid_event, unknown_business, invalid_time]}
+                  reason: {type: string, enum: [invalid_event, unknown_business, invalid_time, unknown_attempt], description: unknown_attempt 是旧版兼容回执码，通用项目不核验业务局次。}

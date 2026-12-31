@@ -120,6 +120,7 @@ function genOne(domain) {
         method: method.toUpperCase(),
         path: fullPath,
         reqType,
+        noQuery: op['x-no-query'] === true,
         respType,
       })
     }
@@ -143,7 +144,7 @@ function emitApi(domain, ns, entries) {
   for (const e of entries) {
     const verb = e.method.toLowerCase()
     if (e.method === 'GET' || e.method === 'DELETE') {
-      const param = e.reqType ? `params: ${e.reqType}` : `params?: unknown`
+      const param = e.reqType ? `params: ${e.reqType}` : e.noQuery ? `params?: never` : `params?: unknown`
       L.push(`  ${e.opId}: (${param}, opts?: RequestOptions) =>`)
       L.push(`    http.${verb}<${e.respType}>(${constName}.${e.opId}, params, opts),`)
     } else {
@@ -176,6 +177,7 @@ function main() {
     'organization_api.yaml',
     'gknow_wheel_api.yaml',
     'gknow_daily_question_api.yaml',
+    'game_api.yaml',
   ]
   const apiExports = []
   for (const f of files) {

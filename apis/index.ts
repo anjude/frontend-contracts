@@ -10,10 +10,10 @@ export { SkillApiPaths, createSkillApi } from './skill'
 export { OrganizationApiPaths, createOrganizationApi } from './organization'
 export { GknowWheelApiPaths, createGknowWheelApi } from './gknow-wheel'
 export { GknowDailyQuestionApiPaths, createGknowDailyQuestionApi } from './gknow-daily-question'
-export { GknowFireApiPaths, createGknowFireApi } from './gknow-fire'
+export { GameApiPaths, createGameApi } from './game'
 
+export { GknowFireApiPaths, createGknowFireApi } from './gknow-fire'
 export { AssessmentApiPaths, createAssessmentApi } from './assessment'
 export { AnalyticsApiPaths, createAnalyticsApi } from './analytics'
 export { StoryApiPaths, createStoryApi } from './story'
-
 export { GknowTalkApiPaths, createGknowTalkApi } from './gknow-talk'
