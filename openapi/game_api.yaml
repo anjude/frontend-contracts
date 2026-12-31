@@ -24,7 +24,7 @@ paths:
     post:
       operationId: meUpdate
       summary: 设置或撤回本人公开资料授权
-      description: 无 query 参数。enabled=true 由本人明确同意在本游戏全服榜展示，昵称与头像必须同时提供或同时省略以复用合法本人资料；撤回 enabled=false 接受任意正 uint16 version，禁止携带昵称头像，恢复安全默认身份。开启需当前合同版本1。好友授权不代替本人公开授权。
+      description: 无 query 参数。enabled=true 由本人明确同意在本游戏全服榜展示，必须显式提供本人授权获取的昵称及头像，两者均不能为空；已有授权资料通过读取本人游戏信息展示；撤回 enabled=false 接受任意正 uint16 version，禁止携带昵称头像，恢复安全默认身份。开启需当前合同版本1。好友授权不代替本人公开授权。
       requestBody:
         required: true
         content:
@@ -170,14 +170,6 @@ components:
         version: {type: integer, enum: [1]}
         nick_name: {type: string, minLength: 1}
         avatar_ref: {type: string, minLength: 1}
-    ProfileGrantReuseReq:
-      type: object
-      additionalProperties: false
-      required: [action, enabled, version]
-      properties:
-        action: {type: string, enum: [set_public_profile]}
-        enabled: {type: boolean, enum: [true]}
-        version: {type: integer, enum: [1]}
     ProfileRevokeReq:
       type: object
       additionalProperties: false
@@ -189,7 +181,6 @@ components:
     ProfileReq:
       oneOf:
         - $ref: '#/components/schemas/ProfileGrantExplicitReq'
-        - $ref: '#/components/schemas/ProfileGrantReuseReq'
         - $ref: '#/components/schemas/ProfileRevokeReq'
     Flags:
       type: object

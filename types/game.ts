@@ -54,7 +54,6 @@ export namespace GameApi {
   }
   export type ProfileReq = ProfileReqBase & (
     | { enabled: true; version: 1; nickName: string; avatarRef: string }
-    | { enabled: true; version: 1; nickName?: never; avatarRef?: never }
     | { enabled: false; version: number; nickName?: never; avatarRef?: never }
   )
   export interface RankReq {
