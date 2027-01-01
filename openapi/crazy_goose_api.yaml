@@ -56,7 +56,7 @@ paths:
     get:
       operationId: listRank
       summary: 查询当前全服日榜或周榜
-      description: 仅支持指定关卡及规则版本的日1/周2榜。一次返回前 100 人，另附本人名次和成绩，同分玩家各占一行。好友历史榜由本人可信 friend_sync 同步到微信开放数据域，不调用此接口。
+      description: 仅支持指定关卡及规则版本的日1/周2榜。一次返回前100人，另附本人本周期成绩；仅进入前100条显示名次，同分玩家各占一行。好友历史榜由本人可信 friend_sync 同步到微信开放数据域，不调用此接口。
       parameters:
         - {name: stage_id, in: query, required: true, schema: {$ref: '#/components/schemas/PositiveUInt32'}}
         - {name: rule_version, in: query, required: true, schema: {$ref: '#/components/schemas/PositiveUInt32'}}
@@ -214,7 +214,7 @@ components:
       type: object
       required: [rank_position, public_no, metric_value, display_name, avatar_ref]
       properties:
-        rank_position: {type: integer, format: int64}
+        rank_position: {type: integer, format: int64, minimum: 1, maximum: 100}
         public_no: {type: string}
         metric_value: {$ref: '#/components/schemas/UInt32'}
         display_name: {type: string}
@@ -224,7 +224,7 @@ components:
       nullable: true
       required: [rank_position, public_no, metric_value, display_name, avatar_ref]
       properties:
-        rank_position: {type: integer, format: int64}
+        rank_position: {type: integer, format: int64, minimum: 0, maximum: 100, description: 0表示本人有成绩但未进入前100条}
         public_no: {type: string}
         metric_value: {$ref: '#/components/schemas/UInt32'}
         display_name: {type: string}
@@ -233,9 +233,11 @@ components:
       type: object
       required: [rank_rows, player_rank, previous_rank]
       properties:
-        rank_rows: {type: array, items: {$ref: '#/components/schemas/RankRow'}}
+        rank_rows: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/RankRow'}}
         player_rank: {$ref: '#/components/schemas/NullableRankRow'}
+        # null表示本周期暂无成绩；rank_position=0表示有分数但未进前100条。
         previous_rank: {$ref: '#/components/schemas/NullableRankRow'}
+        # 仅榜内玩家的上一高分组；榜外或第一名为null。
     SuccessEnvelope:
       type: object
       required: [err_code, msg, detail, data]

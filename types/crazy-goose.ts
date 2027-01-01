@@ -97,7 +97,7 @@ export namespace CrazyGooseApi {
   export type RunsResp = StartResp | ScoreResp | FinishResp
 
   export interface RankRow {
-    rankPosition: number
+    rankPosition: number // 榜单行1至100；本人有分数但未进入前100条时为0
     publicNo: string
     metricValue: number
     displayName: string
@@ -105,7 +105,7 @@ export namespace CrazyGooseApi {
   }
   export interface RankResp {
     rankRows: RankRow[]
-    playerRank: RankRow | null
-    previousRank: RankRow | null
+    playerRank: RankRow | null // null表示本周期暂无成绩
+    previousRank: RankRow | null // 仅榜内玩家可能有上一高分组
   }
 }
